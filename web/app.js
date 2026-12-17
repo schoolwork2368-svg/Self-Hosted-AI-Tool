@@ -165,8 +165,18 @@ class LocalPilotClient {
         this.qrScannerModal.classList.remove('hidden');
         this.qrScannerModal.classList.add('active');
 
+        if (typeof Html5Qrcode === 'undefined') {
+            this.showQrError('QR scanner library failed to load. Please enter the URL and PIN manually.');
+            return;
+        }
+
         if (!this.qrScanner) {
-            this.qrScanner = new Html5Qrcode("qr-reader-container");
+            try {
+                this.qrScanner = new Html5Qrcode("qr-reader-container");
+            } catch (err) {
+                this.showQrError('Failed to initialize camera scanner. Please enter manually.');
+                return;
+            }
         }
 
         Html5Qrcode.getCameras().then(devices => {
