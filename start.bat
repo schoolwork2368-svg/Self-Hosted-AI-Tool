@@ -92,6 +92,9 @@ if errorlevel 0 (
             if defined url (
                 set "wss_url=wss://!url:https://=!"
                 set "TUNNEL_OK=1"
+                set "QR_FILE=%SCRIPT_DIR%localpilot-qr.png"
+                set "QR_DATA=LP://connect|!wss_url!|%PAIRING_PIN%"
+                python -c "import qrcode,os; qrcode.make(os.environ['QR_DATA']).save(os.environ['QR_FILE'])" 2>nul && echo QR code: %QR_FILE%
             )
         )
     ) else (
@@ -124,6 +127,9 @@ if "!TUNNEL_OK!"=="0" (
             if defined url (
                 set "wss_url=wss://!url:https://=!"
                 set "TUNNEL_OK=1"
+                set "QR_FILE=%SCRIPT_DIR%localpilot-qr.png"
+                set "QR_DATA=LP://connect|!wss_url!|%PAIRING_PIN%"
+                python -c "import qrcode,os; qrcode.make(os.environ['QR_DATA']).save(os.environ['QR_FILE'])" 2>nul && echo QR code: %QR_FILE%
             )
         )
     )
@@ -163,6 +169,9 @@ echo   Option 2 (Cloudflare Tunnel):
 echo     https://github.com/cloudflare/cloudflared
 echo     cloudflared tunnel --url http://localhost:%PORT%
 echo.
+set "QR_FILE=%SCRIPT_DIR%localpilot-qr.png"
+set "QR_DATA=LP://connect|ws://localhost:%PORT%|%PAIRING_PIN%"
+python -c "import qrcode,os; qrcode.make(os.environ['QR_DATA']).save(os.environ['QR_FILE'])" 2>nul && echo QR code: %QR_FILE%
 echo Once a tunnel is running, enter the resulting wss:// URL and this PIN:
 echo   Pairing PIN: %PAIRING_PIN%
 echo.

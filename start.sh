@@ -141,6 +141,17 @@ launch_tunnel() {
   fi
 
   local wss_url="wss://${url#https://}"
+
+  # ---- Generate QR code for phone scanning ----
+  QR_FILE="$SCRIPT_DIR/localpilot-qr.png"
+  python3 -c "
+import qrcode
+data = 'LP://connect|$wss_url|$PAIRING_PIN'
+img = qrcode.make(data)
+img.save('$QR_FILE')
+print('QR code: $QR_FILE')
+" 2>/dev/null || echo "  (QR code generation skipped - qrcode library not available)"
+
   echo ""
   echo "========================================"
   echo "  COPY THIS INTO YOUR PHONE              "
@@ -177,6 +188,16 @@ if ensure_tunnel; then
 fi
 
 if [ "$tunnel_ok" -eq 0 ]; then
+  # ---- Generate QR code with local URL (for same-network scanning) ----
+  QR_FILE="$SCRIPT_DIR/localpilot-qr.png"
+  python3 -c "
+import qrcode
+data = 'LP://connect|ws://localhost:$PORT|$PAIRING_PIN'
+img = qrcode.make(data)
+img.save('$QR_FILE')
+print('QR code: $QR_FILE')
+" 2>/dev/null || true
+
   echo ""
   echo "========================================"
   echo "  MANUAL TUNNEL SETUP NEEDED             "

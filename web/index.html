@@ -23,7 +23,24 @@
                 <input type="text" id="pairing-pin" placeholder="6-digit PIN" maxlength="6" autocomplete="one-time-code">
             </div>
             <button id="connect-btn" class="btn primary">Connect</button>
+            <button id="scan-qr-btn" class="btn ghost">Scan QR Code</button>
             <p id="pairing-error" class="error hidden"></p>
+        </div>
+    </div>
+
+    <!-- QR Scanner Modal -->
+    <div id="qr-scanner-modal" class="modal hidden">
+        <div class="modal-content qr-scanner-content">
+            <div class="qr-header">
+                <h3>Scan QR Code</h3>
+                <button id="close-qr-btn" class="btn ghost">Close</button>
+            </div>
+            <p class="qr-instruction">Point your camera at the QR code shown on your PC screen</p>
+            <div id="qr-reader-container"></div>
+            <div id="qr-error" class="error hidden"></p>
+            <div class="qr-actions">
+                <button id="switch-camera-btn" class="btn ghost">Switch Camera</button>
+            </div>
         </div>
     </div>
 
@@ -82,6 +99,7 @@
         </footer>
     </div>
 
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
     <script src="app.js"></script>
 </body>
 </html>
