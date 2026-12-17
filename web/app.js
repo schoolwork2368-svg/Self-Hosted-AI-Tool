@@ -203,6 +203,7 @@ class LocalPilotClient {
         this.qrScannerModal.classList.remove('active');
         if (this.qrScanner) {
             this.qrScanner.stop().then(() => {}).catch(() => {});
+            this.qrScanner = null;
         }
     }
 
@@ -313,9 +314,15 @@ class LocalPilotClient {
         const blob = new Blob([arrayBuffer], { type: 'image/jpeg' });
         const url = URL.createObjectURL(blob);
         this.streamImg.src = url;
-        this.streamImg.style.display = 'block';
-        this.streamPlaceholder.style.display = 'none';
-        this.streamImg.onload = () => URL.revokeObjectURL(url);
+        this.streamImg.onload = () => {
+            this.streamImg.style.display = 'block';
+            this.streamPlaceholder.style.display = 'none';
+            URL.revokeObjectURL(url);
+        };
+        this.streamImg.onerror = () => {
+            this.streamPlaceholder.style.display = 'flex';
+            URL.revokeObjectURL(url);
+        };
     }
 
     onAuthSuccess() {

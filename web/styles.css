@@ -265,6 +265,7 @@ body {
     flex-direction: column;
     overflow: hidden;
     position: relative;
+    background: var(--bg);
 }
 
 .stream-container {
