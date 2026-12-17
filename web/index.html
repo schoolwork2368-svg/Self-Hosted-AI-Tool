@@ -11,36 +11,34 @@
 </head>
 <body>
     <div id="pairing-screen" class="screen active">
-        <div class="pairing-container">
-            <h1>LocalPilot AI</h1>
-            <p class="subtitle">Connect to your PC</p>
+        <div class="pairing-card">
+            <div class="brand">
+                <div class="brand-icon">
+                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
+                        <path d="M2 17l10 5 10-5"></path>
+                        <path d="M2 12l10 5 10-5"></path>
+                    </svg>
+                </div>
+                <div>
+                    <h1>LocalPilot AI</h1>
+                    <p class="brand-subtitle">Secure remote PC control</p>
+                </div>
+            </div>
+            <p class="subtitle">Pair your phone with your PC to begin remote control</p>
             <div class="input-group">
-                <label>Server URL (wss://ip:port)</label>
-                <input type="text" id="server-url" placeholder="wss://192.168.1.xxx:8443" autocomplete="off">
+                <label>Server URL</label>
+                <input type="text" id="server-url" placeholder="wss://your-pc.tailnet.ts.net" autocomplete="off">
             </div>
             <div class="input-group">
                 <label>Pairing PIN</label>
                 <input type="text" id="pairing-pin" placeholder="6-digit PIN" maxlength="6" autocomplete="one-time-code">
             </div>
-            <button id="connect-btn" class="btn primary">Connect</button>
-            <button id="scan-qr-btn" class="btn primary qr-btn">📷 Scan QR Code</button>
+            <div class="btn-row">
+                <button id="connect-btn" class="btn primary">Connect</button>
+                <button id="scan-qr-btn" class="btn secondary qr-btn">📷 Scan QR Code</button>
+            </div>
             <p id="pairing-error" class="error hidden"></p>
-        </div>
-    </div>
-
-    <!-- QR Scanner Modal -->
-    <div id="qr-scanner-modal" class="modal hidden">
-        <div class="modal-content qr-scanner-content">
-            <div class="qr-header">
-                <h3>Scan QR Code</h3>
-                <button id="close-qr-btn" class="btn ghost">Close</button>
-            </div>
-            <p class="qr-instruction">Point your camera at the QR code shown on your PC screen</p>
-            <div id="qr-reader-container"></div>
-            <div id="qr-error" class="error hidden"></p>
-            <div class="qr-actions">
-                <button id="switch-camera-btn" class="btn ghost">Switch Camera</button>
-            </div>
         </div>
     </div>
 
@@ -51,7 +49,7 @@
                 <span id="connection-status">Connecting...</span>
             </div>
             <div class="header-right">
-                <button id="disconnect-btn" class="btn ghost">Disconnect</button>
+                <button id="disconnect-btn" class="btn secondary">Disconnect</button>
             </div>
         </header>
 
@@ -60,7 +58,7 @@
                 <img id="stream" src="" alt="Desktop stream">
                 <div id="stream-placeholder" class="stream-placeholder">
                     <div class="spinner"></div>
-                    <p>Connecting to stream...</p>
+                    <p>Establishing secure connection...</p>
                 </div>
             </div>
 
@@ -69,10 +67,10 @@
                 <div id="approval-modal" class="modal hidden">
                     <div class="modal-content">
                         <h3>Approval Required</h3>
-                        <p id="approval-text"></p>
+                        <p id="approval-text">A sensitive action is requesting your approval.</p>
                         <div class="modal-actions">
                             <button id="approve-btn" class="btn primary">Approve</button>
-                            <button id="deny-btn" class="btn danger">Deny</button>
+                            <button id="deny-btn" class="btn secondary">Deny</button>
                         </div>
                     </div>
                 </div>
@@ -81,22 +79,38 @@
 
         <footer class="footer">
             <div class="input-row">
-                <button id="voice-btn" class="btn icon" aria-label="Voice input">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <button id="voice-btn" class="btn icon" aria-label="Voice input" title="Voice input">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
                         <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
                         <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
                         <line x1="12" y1="19" x2="12" y2="22"></line>
                     </svg>
                 </button>
-                <input type="text" id="command-input" placeholder="Type a command..." autocomplete="off">
-                <button id="send-btn" class="btn primary" aria-label="Send">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <input type="text" id="command-input" placeholder="Ask LocalPilot AI to control your PC..." autocomplete="off">
+                <button id="send-btn" class="btn icon" aria-label="Send command" title="Send">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
                         <line x1="22" y1="2" x2="11" y2="13"></line>
                         <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
                     </svg>
                 </button>
             </div>
         </footer>
+    </div>
+
+    <!-- QR Scanner Modal -->
+    <div id="qr-scanner-modal" class="modal hidden">
+        <div class="qr-scanner-content">
+            <div class="qr-header">
+                <h3>Scan QR Code</h3>
+                <button id="close-qr-btn" class="btn ghost">Close</button>
+            </div>
+            <p class="qr-instruction">Point your phone camera at the QR code shown on your PC screen</p>
+            <div id="qr-reader-container"></div>
+            <div id="qr-error" class="error hidden"></div>
+            <div class="qr-actions">
+                <button id="switch-camera-btn" class="btn secondary">Switch Camera</button>
+            </div>
+        </div>
     </div>
 
     <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
