@@ -117,6 +117,12 @@ class LocalPilotClient {
         this.isAuthenticated = false;
         this.setConnecting(true);
 
+        if (window.location.protocol === 'https:' && !urls.httpBaseUrl.startsWith('https:')) {
+            this.showError('Mixed content blocked: GitHub Pages (HTTPS) cannot connect to an insecure ws:// URL. Use a wss:// tunnel (Tailscale Serve or Cloudflare Tunnel) in front of your server.');
+            this.setConnecting(false);
+            return;
+        }
+
         try {
             const pairResp = await fetch(`${this.httpBaseUrl}/api/pair`, {
                 method: 'POST',
@@ -134,7 +140,11 @@ class LocalPilotClient {
             localStorage.setItem('localpilot_server_url', this.serverUrl);
             this.connectWebSocket();
         } catch (err) {
-            this.showError(err.message || 'Failed to connect to server');
+            let msg = err.message || 'Failed to connect to server';
+            if (msg.includes('Failed to fetch') || msg.includes('network')) {
+                msg = 'Cannot reach server. Make sure your phone is on the same network (or Tailscale) and can reach ' + this.httpBaseUrl;
+            }
+            this.showError(msg);
             this.setConnecting(false);
         }
     }
