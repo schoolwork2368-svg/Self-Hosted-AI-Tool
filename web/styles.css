@@ -561,7 +561,50 @@ body {
     object-fit: cover;
 }
 
-.qr-actions {
+.camera-info {
+    text-align: center;
+    color: var(--fg-muted);
+    font-size: 13px;
+    margin: 12px 0 4px;
+    font-weight: 500;
+}
+
+.qr-manual {
+    margin-top: 20px;
+    padding: 16px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+}
+
+.qr-manual-label {
+    color: var(--fg-dim);
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin: 0 0 8px 0;
+}
+
+.qr-manual-text {
+    color: var(--fg);
+    font-size: 14px;
+    margin: 0;
+    line-height: 1.6;
+}
+
+.qr-manual-text strong {
+    color: var(--accent);
+    display: block;
+    margin-top: 4px;
+    font-family: 'SF Mono', 'Monaco', 'Cascadia Code', monospace;
+    font-size: 13px;
+    background: var(--bg);
+    padding: 8px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    word-break: break-all;
+}
     display: flex;
     gap: 12px;
     padding: 0 24px 24px;

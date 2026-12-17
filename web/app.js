@@ -46,6 +46,9 @@ class LocalPilotClient {
         this.qrReaderContainer = document.getElementById('qr-reader-container');
         this.qrError = document.getElementById('qr-error');
         this.switchCameraBtn = document.getElementById('switch-camera-btn');
+        this.cameraInfo = document.getElementById('camera-info');
+        this.qrManualUrl = document.getElementById('qr-manual-url');
+        this.qrManualPin = document.getElementById('qr-manual-pin');
     }
 
     bindEvents() {
@@ -167,6 +170,12 @@ class LocalPilotClient {
         this.qrScannerModal.classList.remove('hidden');
         this.qrScannerModal.classList.add('active');
 
+        // Populate manual fallback values
+        if (this.qrManualUrl && this.qrManualPin) {
+            this.qrManualUrl.textContent = this.serverUrlInput.value || 'wss://your-pc.tailnet.ts.net';
+            this.qrManualPin.textContent = this.pairingPinInput.value || '6-digit PIN';
+        }
+
         if (typeof Html5Qrcode === 'undefined') {
             this.showQrError('QR scanner library failed to load. Please enter the URL and PIN manually.');
             return;
@@ -184,6 +193,7 @@ class LocalPilotClient {
         Html5Qrcode.getCameras().then(devices => {
             if (devices && devices.length) {
                 const camera = devices[this.currentCameraIndex || 0];
+                this.showCameraInfo(camera);
                 return this.qrScanner.start(
                     camera.id,
                     { fps: 10, qrbox: 250 },
@@ -200,6 +210,14 @@ class LocalPilotClient {
         });
     }
 
+    showCameraInfo(camera) {
+        const label = camera.label || `Camera ${this.currentCameraIndex + 1}`;
+        const isFront = /front|selfie/i.test(label);
+        const hint = isFront ? ' (front/selfie)' : ' (back)';
+        const el = document.getElementById('camera-info');
+        if (el) el.textContent = `Using${hint}`;
+    }
+
     closeQrScanner() {
         this.qrScannerModal.classList.add('hidden');
         this.qrScannerModal.classList.remove('active');
@@ -211,20 +229,28 @@ class LocalPilotClient {
 
     switchCamera() {
         Html5Qrcode.getCameras().then(devices => {
-            if (!devices || devices.length < 2) return;
+            if (!devices || devices.length < 2) {
+                this.showQrError('Only one camera available on this device.');
+                return;
+            }
             this.currentCameraIndex = (this.currentCameraIndex || 0) + 1;
             this.currentCameraIndex %= devices.length;
             if (this.qrScanner) {
                 this.qrScanner.stop().then(() => {
                     const camera = devices[this.currentCameraIndex];
-                    this.qrScanner.start(
+                    this.showCameraInfo(camera);
+                    return this.qrScanner.start(
                         camera.id,
                         { fps: 10, qrbox: 250 },
                         (decodedText) => this.handleQrResult(decodedText),
                         () => {}
                     );
-                }).catch(() => {});
+                }).catch(err => {
+                    this.showQrError('Failed to switch camera. Try closing and reopening the scanner.');
+                });
             }
+        }).catch(err => {
+            this.showQrError('Failed to switch camera.');
         });
     }
 
