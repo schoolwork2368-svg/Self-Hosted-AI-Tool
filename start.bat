@@ -32,6 +32,12 @@ if not exist ".venv\Scripts\python.exe" (
 )
 
 echo Starting LocalPilot AI server...
+echo.
+echo ========================================
+echo   Copy the Pairing PIN and Local URL   
+echo   printed below to connect your phone.
+echo ========================================
+echo.
 python main.py
 if errorlevel 1 (
     echo Server exited with an error.

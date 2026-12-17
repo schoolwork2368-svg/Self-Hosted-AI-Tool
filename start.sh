@@ -26,4 +26,10 @@ else
 fi
 
 echo "Starting LocalPilot AI server..."
+echo ""
+echo "========================================"
+echo "  Copy the Pairing PIN and Local URL    "
+echo "  printed below to connect your phone.  "
+echo "========================================"
+echo ""
 exec python main.py
