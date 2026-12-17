@@ -59,29 +59,72 @@ if [ -z "$PAIRING_PIN" ]; then
   exit 1
 fi
 
-LOCAL_URL=$(grep -oP 'Local URL:.*://\K.*' "$LOG_FILE" 2>/dev/null | head -1 || echo "localhost:$PORT")
-
 echo ""
 echo "========================================"
 echo "  LocalPilot AI Server is running       "
 echo "========================================"
 echo ""
 echo "Pairing PIN: $PAIRING_PIN"
-echo "Local server: $LOCAL_URL"
+echo "Local server: http://localhost:$PORT"
 echo ""
 
-# ---- Try to open a wss:// tunnel so GitHub Pages (HTTPS) can connect ----
-setup_tunnel() {
-  local tool="$1"
-  shift
-  echo "Setting up $tool tunnel (wss://)..."
+# ---- Ensure a wss:// tunnel exists so GitHub Pages (HTTPS) can connect ----
+ensure_tunnel() {
+  # 1) tailscale already present?
+  if command -v tailscale >/dev/null 2>&1; then
+    return 0
+  fi
+
+  echo "No secure tunnel found. Attempting to install Tailscale..."
+  if curl -fsSL https://tailscale.com/install.sh | sh >/dev/null 2>&1; then
+    echo "Tailscale installed."
+    return 0
+  fi
+  echo "Tailscale install failed."
+
+  # 2) cloudflared already present?
+  if command -v cloudflared >/dev/null 2>&1; then
+    return 0
+  fi
+
+  echo "Attempting to install Cloudflare Tunnel (cloudflared)..."
+  ARCH=$(uname -m)
+  case "$ARCH" in
+    x86_64) CFLD_ARCH="amd64" ;;
+    aarch64|arm64) CFLD_ARCH="arm64" ;;
+    armv7l) CFLD_ARCH="arm" ;;
+    *) CFLD_ARCH="amd64" ;;
+  esac
+  CF_URL="https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-${CFLD_ARCH}"
+  if curl -fsL "$CF_URL" -o /usr/local/bin/cloudflared 2>/dev/null && \
+     chmod +x /usr/local/bin/cloudflared 2>/dev/null; then
+    echo "Cloudflare Tunnel installed."
+    return 0
+  fi
+  # fallback: install to ~/.local/bin
+  mkdir -p "$HOME/.local/bin"
+  if curl -fsL "$CF_URL" -o "$HOME/.local/bin/cloudflared" 2>/dev/null && \
+     chmod +x "$HOME/.local/bin/cloudflared" 2>/dev/null; then
+    export PATH="$HOME/.local/bin:$PATH"
+    echo "Cloudflare Tunnel installed to ~/.local/bin."
+    return 0
+  fi
+
+  echo "Cloudflare Tunnel install failed."
+  return 1
+}
+
+launch_tunnel() {
+  local tool="$1"; shift
+  echo "Launching $tool tunnel (wss://)..."
   "$@" > "$TUNNEL_LOG" 2>&1 &
   local tunnel_pid=$!
-  sleep 4
+  sleep 5
 
   local url=""
   case "$tool" in
     tailscale)
+      # tailscale serve prints a line like: https://<machine>.tailnet.ts.net
       url=$(grep -oE 'https://[a-zA-Z0-9.-]+\.ts\.net' "$TUNNEL_LOG" 2>/dev/null | head -1 || true)
       ;;
     cloudflared)
@@ -92,7 +135,7 @@ setup_tunnel() {
   if [ -z "$url" ]; then
     echo ""
     echo "  $tool started but no public URL detected yet."
-    echo "  Check $TUNNEL_LOG for the URL, or run the tunnel command manually."
+    echo "  Check $TUNNEL_LOG for the URL."
     echo "  Tunnel PID: $tunnel_pid"
     return 1
   fi
@@ -113,24 +156,34 @@ setup_tunnel() {
 }
 
 tunnel_ok=0
-if command -v tailscale >/dev/null 2>&1; then
-  if setup_tunnel tailscale tailscale serve https / http://localhost:$PORT; then
-    tunnel_ok=1
-  fi
-elif command -v cloudflared >/dev/null 2>&1; then
-  if setup_tunnel cloudflared cloudflared tunnel --url http://localhost:$PORT; then
-    tunnel_ok=1
+if ensure_tunnel; then
+  if command -v tailscale >/dev/null 2>&1; then
+    # tailscale needs to be logged in before serve works
+    if tailscale status >/dev/null 2>&1; then
+      if launch_tunnel tailscale tailscale serve https / http://localhost:$PORT; then
+        tunnel_ok=1
+      fi
+    else
+      echo ""
+      echo "Tailscale is installed but not logged in."
+      echo "Run: tailscale up"
+      echo "Then re-run this script."
+    fi
+  elif command -v cloudflared >/dev/null 2>&1; then
+    if launch_tunnel cloudflared cloudflared tunnel --url http://localhost:$PORT; then
+      tunnel_ok=1
+    fi
   fi
 fi
 
 if [ "$tunnel_ok" -eq 0 ]; then
   echo ""
   echo "========================================"
-  echo "  SECURE TUNNEL NOT AVAILABLE             "
+  echo "  MANUAL TUNNEL SETUP NEEDED             "
   echo "========================================"
   echo ""
   echo "GitHub Pages loads over HTTPS and browsers block insecure ws:// URLs."
-  echo "To connect from your phone, install a tunnel tool and re-run this script:"
+  echo "Install a tunnel tool, then re-run this script:"
   echo ""
   echo "  Option 1 (Tailscale):"
   echo "    curl -fsSL https://tailscale.com/install.sh | sh"
@@ -138,7 +191,6 @@ if [ "$tunnel_ok" -eq 0 ]; then
   echo "    tailscale serve https / http://localhost:$PORT"
   echo ""
   echo "  Option 2 (Cloudflare Tunnel):"
-  echo "    # download cloudflared from https://github.com/cloudflare/cloudflared"
   echo "    cloudflared tunnel --url http://localhost:$PORT"
   echo ""
   echo "Once a tunnel is running, enter the resulting wss:// URL and this PIN on your phone:"

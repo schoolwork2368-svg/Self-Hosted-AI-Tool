@@ -65,33 +65,57 @@ echo Pairing PIN: %PAIRING_PIN%
 echo Local server: http://localhost:%PORT%
 echo.
 
-:: ---- Try to open a wss:// tunnel ----
+:: ---- Ensure a wss:// tunnel exists ----
 set "TUNNEL_OK=0"
 
+:: 1) tailscale
+where tailscale >nul 2>&1
+if errorlevel 1 (
+    echo No secure tunnel found. Attempting to install Tailscale...
+    powershell -Command "Invoke-WebRequest -Uri 'https://pkgs.tailscale.com/stable/tailscale-setup-latest.exe' -OutFile '%TEMP%\tailscale-setup.exe'" >nul 2>&1
+    if exist "%TEMP%\tailscale-setup.exe" (
+        start /wait "" "%TEMP%\tailscale-setup.exe" /silent >nul 2>&1
+        del "%TEMP%\tailscale-setup.exe" 2>nul
+    )
+)
 where tailscale >nul 2>&1
 if errorlevel 0 (
-    echo Setting up Tailscale Serve tunnel (wss://)...
-    start /b tailscale serve https / http://localhost:%PORT% > "%TUNNEL_LOG%" 2>&1
-    timeout /t 5 >nul
-    for /f "delims=" %%u in ('findstr /E ".ts.net" "%TUNNEL_LOG%" 2^>nul') do (
-        set "line=%%u"
-        for /f "tokens=2 delims= " %%a in ("!line!") do set "url=%%a"
-        if defined url (
-            set "wss_url=wss://!url:https://=!"
-            goto :tailscale_done
+    echo Tailscale found.
+    tailscale status >nul 2>&1
+    if errorlevel 0 (
+        echo Tailscale is logged in. Launching tunnel (wss://)...
+        start /b tailscale serve https / http://localhost:%PORT% > "%TUNNEL_LOG%" 2>&1
+        timeout /t 6 >nul
+        for /f "delims=" %%u in ('findstr /E ".ts.net" "%TUNNEL_LOG%" 2^>nul') do (
+            set "line=%%u"
+            for /f "tokens=2 delims= " %%a in ("!line!") do set "url=%%a"
+            if defined url (
+                set "wss_url=wss://!url:https://=!"
+                set "TUNNEL_OK=1"
+            )
         )
+    ) else (
+        echo.
+        echo Tailscale is installed but not logged in.
+        echo Run: tailscale up
+        echo Then re-run this script.
     )
-    echo.
-    echo Tailscale started but no public URL detected yet. Check %TUNNEL_LOG%.
-    goto :no_tunnel
-:tailscale_done
-    set "TUNNEL_OK=1"
 )
 
+:: 2) cloudflared fallback
 if "!TUNNEL_OK!"=="0" (
     where cloudflared >nul 2>&1
+    if errorlevel 1 (
+        echo Attempting to install Cloudflare Tunnel (cloudflared)...
+        powershell -Command "Invoke-WebRequest -Uri 'https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe' -OutFile '%TEMP%\cloudflared.exe'" >nul 2>&1
+        if exist "%TEMP%\cloudflared.exe" (
+            move "%TEMP%\cloudflared.exe" "%USERPROFILE%\cloudflared.exe" >nul 2>&1
+            setx PATH "%PATH%;%USERPROFILE%" >nul 2>&1
+        )
+    )
+    where cloudflared >nul 2>&1
     if errorlevel 0 (
-        echo Setting up Cloudflare Tunnel (wss://)...
+        echo Cloudflare Tunnel found. Launching tunnel (wss://)...
         start /b cloudflared tunnel --url http://localhost:%PORT% > "%TUNNEL_LOG%" 2>&1
         timeout /t 8 >nul
         for /f "delims=" %%u in ('findstr /E ".trycloudflare.com" "%TUNNEL_LOG%" 2^>nul') do (
@@ -99,17 +123,13 @@ if "!TUNNEL_OK!"=="0" (
             for /f "tokens=2 delims= " %%a in ("!line!") do set "url=%%a"
             if defined url (
                 set "wss_url=wss://!url:https://=!"
-                goto :cloudflare_done
+                set "TUNNEL_OK=1"
             )
         )
-        echo.
-        echo Cloudflared started but no public URL detected yet. Check %TUNNEL_LOG%.
-        goto :no_tunnel
-:cloudflare_done
-        set "TUNNEL_OK=1"
     )
 )
 
+:: ---- Print result ----
 if "!TUNNEL_OK!"=="1" (
     echo.
     echo ========================================
@@ -128,11 +148,11 @@ if "!TUNNEL_OK!"=="1" (
 :no_tunnel
 echo.
 echo ========================================
-echo   SECURE TUNNEL NOT AVAILABLE
+echo   MANUAL TUNNEL SETUP NEEDED
 echo ========================================
 echo.
 echo GitHub Pages loads over HTTPS and browsers block insecure ws:// URLs.
-echo Install a tunnel tool and re-run this script:
+echo Install a tunnel tool, then re-run this script:
 echo.
 echo   Option 1 (Tailscale):
 echo     https://tailscale.com/download
