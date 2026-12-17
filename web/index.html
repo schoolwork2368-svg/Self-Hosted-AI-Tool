@@ -97,23 +97,21 @@
         </footer>
     </div>
 
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
     <script src="app.js"></script>
 
-    <!-- QR Info Modal -->
-    <div id="qr-info-modal" class="modal hidden">
-        <div class="modal-content qr-info-content">
+    <!-- QR Scanner Modal -->
+    <div id="qr-scanner-modal" class="modal hidden">
+        <div class="qr-scanner-content">
             <div class="qr-header">
                 <h3>📷 Scan QR Code</h3>
-                <button id="close-qr-info-btn" class="btn ghost">Close</button>
+                <button id="close-qr-btn" class="btn ghost">Close</button>
             </div>
-            <div class="qr-info-body">
-                <p class="qr-instruction">Open your phone's camera app and scan the QR code shown on your PC screen.</p>
-                <p class="qr-instruction">The QR code file <code>localpilot-qr.png</code> was generated on your PC when you started the server.</p>
-                <p class="qr-hint">Your phone's native camera handles camera flipping automatically.</p>
-                <p class="qr-fallback">Or enter manually:<br><strong>Server URL:</strong> <span id="qr-server-url"></span><br><strong>PIN:</strong> <span id="qr-pairing-pin"></span></p>
-            </div>
+            <p class="qr-instruction">Point your phone camera at the QR code shown on your PC screen</p>
+            <div id="qr-reader-container"></div>
+            <div id="qr-error" class="error hidden"></div>
             <div class="qr-actions">
-                <button id="copy-qr-info-btn" class="btn secondary">Copy Info</button>
+                <button id="switch-camera-btn" class="btn secondary">Switch Camera</button>
             </div>
         </div>
     </div>

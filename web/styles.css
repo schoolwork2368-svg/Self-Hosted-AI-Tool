@@ -571,66 +571,6 @@ body {
     flex: 1;
 }
 
-/* ---------- QR Info Modal ---------- */
-
-.qr-info-content {
-    padding: 0;
-    border-radius: var(--radius);
-    overflow: hidden;
-}
-
-.qr-info-body {
-    padding: 24px;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-}
-
-.qr-instruction {
-    color: var(--fg-muted);
-    font-size: 14px;
-    line-height: 1.6;
-    margin: 0;
-}
-
-.qr-hint {
-    color: var(--accent);
-    font-size: 13px;
-    font-weight: 500;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin: 0;
-}
-
-.qr-fallback {
-    background: var(--bg-elevated);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    padding: 16px;
-    margin: 0;
-}
-
-.qr-fallback code {
-    font-family: 'SF Mono', 'Monaco', 'Cascadia Code', monospace;
-    font-size: 13px;
-    color: var(--accent);
-    background: var(--bg);
-    padding: 2px 6px;
-    border-radius: 4px;
-    border: 1px solid var(--border);
-}
-
-.qr-actions {
-    display: flex;
-    gap: 12px;
-    padding: 0 24px 24px;
-}
-
-.qr-actions .btn {
-    flex: 1;
-}
-
 /* ---------- Responsive ---------- */
 
 @media (max-width: 480px) {

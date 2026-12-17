@@ -17,7 +17,9 @@ class LocalPilotClient {
         this.approvalModal = document.getElementById('approval-modal');
         this.approvalText = document.getElementById('approval-text');
         this.pendingApprovalResolve = null;
-        
+        this.qrScanner = null;
+        this.currentCameraIndex = 0;
+
         this.initElements();
         this.bindEvents();
         this.loadSavedConfig();
@@ -39,11 +41,11 @@ class LocalPilotClient {
         this.approveBtn = document.getElementById('approve-btn');
         this.denyBtn = document.getElementById('deny-btn');
         this.scanQrBtn = document.getElementById('scan-qr-btn');
-        this.qrInfoModal = document.getElementById('qr-info-modal');
-        this.closeQrInfoBtn = document.getElementById('close-qr-info-btn');
-        this.qrServerUrl = document.getElementById('qr-server-url');
-        this.qrPairingPin = document.getElementById('qr-pairing-pin');
-        this.copyQrInfoBtn = document.getElementById('copy-qr-info-btn');
+        this.qrScannerModal = document.getElementById('qr-scanner-modal');
+        this.closeQrBtn = document.getElementById('close-qr-btn');
+        this.qrReaderContainer = document.getElementById('qr-reader-container');
+        this.qrError = document.getElementById('qr-error');
+        this.switchCameraBtn = document.getElementById('switch-camera-btn');
     }
 
     bindEvents() {
@@ -67,9 +69,9 @@ class LocalPilotClient {
             if (e.key === 'Enter') this.connect();
         });
 
-        this.scanQrBtn.addEventListener('click', () => this.showQrInfo());
-        this.closeQrInfoBtn.addEventListener('click', () => this.closeQrInfo());
-        this.copyQrInfoBtn.addEventListener('click', () => this.copyQrInfo());
+        this.scanQrBtn.addEventListener('click', () => this.openQrScanner());
+        this.closeQrBtn.addEventListener('click', () => this.closeQrScanner());
+        this.switchCameraBtn.addEventListener('click', () => this.switchCamera());
     }
 
     loadSavedConfig() {
@@ -159,30 +161,89 @@ class LocalPilotClient {
         }
     }
 
-    showQrInfo() {
-        this.qrInfoModal.classList.remove('hidden');
-        this.qrInfoModal.classList.add('active');
+    openQrScanner() {
+        this.qrError.classList.add('hidden');
+        this.qrError.textContent = '';
+        this.qrScannerModal.classList.remove('hidden');
+        this.qrScannerModal.classList.add('active');
 
-        if (this.qrServerUrl && this.qrPairingPin) {
-            this.qrServerUrl.textContent = this.httpBaseUrl || this.serverUrlInput.value;
-            this.qrPairingPin.textContent = this.pairingPinInput.value;
+        if (typeof Html5Qrcode === 'undefined') {
+            this.showQrError('QR scanner library failed to load. Please enter the URL and PIN manually.');
+            return;
+        }
+
+        if (!this.qrScanner) {
+            try {
+                this.qrScanner = new Html5Qrcode("qr-reader-container");
+            } catch (err) {
+                this.showQrError('Failed to initialize camera scanner. Please enter manually.');
+                return;
+            }
+        }
+
+        Html5Qrcode.getCameras().then(devices => {
+            if (devices && devices.length) {
+                const camera = devices[this.currentCameraIndex || 0];
+                return this.qrScanner.start(
+                    camera.id,
+                    { fps: 10, qrbox: 250 },
+                    (decodedText) => this.handleQrResult(decodedText),
+                    (errorMessage) => {
+                        // ignore scan errors during continuous scanning
+                    }
+                );
+            } else {
+                this.showQrError('No camera found. Please enter the URL and PIN manually.');
+            }
+        }).catch(err => {
+            this.showQrError('Camera access denied. Please allow camera permission to scan QR codes.');
+        });
+    }
+
+    closeQrScanner() {
+        this.qrScannerModal.classList.add('hidden');
+        this.qrScannerModal.classList.remove('active');
+        if (this.qrScanner) {
+            this.qrScanner.stop().then(() => {}).catch(() => {});
+            this.qrScanner = null;
         }
     }
 
-    closeQrInfo() {
-        this.qrInfoModal.classList.add('hidden');
-        this.qrInfoModal.classList.remove('active');
+    switchCamera() {
+        Html5Qrcode.getCameras().then(devices => {
+            if (!devices || devices.length < 2) return;
+            this.currentCameraIndex = (this.currentCameraIndex || 0) + 1;
+            this.currentCameraIndex %= devices.length;
+            if (this.qrScanner) {
+                this.qrScanner.stop().then(() => {
+                    const camera = devices[this.currentCameraIndex];
+                    this.qrScanner.start(
+                        camera.id,
+                        { fps: 10, qrbox: 250 },
+                        (decodedText) => this.handleQrResult(decodedText),
+                        () => {}
+                    );
+                }).catch(() => {});
+            }
+        });
     }
 
-    copyQrInfo() {
-        const url = this.qrServerUrl ? this.qrServerUrl.textContent : this.serverUrlInput.value;
-        const pin = this.qrPairingPin ? this.qrPairingPin.textContent : this.pairingPinInput.value;
-        const text = `Server URL: ${url}\nPairing PIN: ${pin}`;
-        navigator.clipboard.writeText(text).then(() => {
-            const original = this.copyQrInfoBtn.textContent;
-            this.copyQrInfoBtn.textContent = 'Copied!';
-            setTimeout(() => { this.copyQrInfoBtn.textContent = original; }, 1500);
-        }).catch(() => {});
+    handleQrResult(text) {
+        this.closeQrScanner();
+        const parts = text.split('|');
+        if (parts.length >= 3 && parts[0] === 'LP://connect') {
+            this.serverUrlInput.value = parts[1];
+            this.pairingPinInput.value = parts[2];
+            this.pairingPinInput.focus();
+        } else {
+            this.showQrError('Invalid QR code format. Please try again.');
+            this.openQrScanner();
+        }
+    }
+
+    showQrError(msg) {
+        this.qrError.textContent = msg;
+        this.qrError.classList.remove('hidden');
     }
 
     connectWebSocket() {
