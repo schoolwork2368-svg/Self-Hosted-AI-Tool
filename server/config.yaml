@@ -1,0 +1,28 @@
+server:
+  host: "0.0.0.0"
+  port: 8443
+  max_clients: 1
+  require_pairing_pin: true
+
+models:
+  default_provider: "omniroute"
+  local:
+    base_url: "http://localhost:11434/v1"
+    model: "qwen2.5-coder:14b"
+  omniroute:
+    base_url: "http://localhost:20128/v1"
+    api_key_env: "OMNIROUTE_API_KEY"
+  api:
+    base_url: "https://api.openai.com/v1"
+    api_key_env: "CUSTOM_AI_API_KEY"
+    model: "gpt-4o"
+
+integrations:
+  vscode_cli: "code"
+  kilo_code_enabled: true
+  github_copilot_chat: true
+  blender_path: "blender"
+
+internet_fallback:
+  enabled: true
+  search_provider: "duckduckgo"

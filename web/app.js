@@ -1,0 +1,312 @@
+class LocalPilotClient {
+    constructor() {
+        this.ws = null;
+        this.serverUrl = '';
+        this.token = null;
+        this.reconnectAttempts = 0;
+        this.maxReconnectAttempts = 5;
+        this.pingInterval = null;
+        this.streamImg = document.getElementById('stream');
+        this.streamPlaceholder = document.getElementById('stream-placeholder');
+        this.chatMessages = document.getElementById('chat-messages');
+        this.approvalModal = document.getElementById('approval-modal');
+        this.approvalText = document.getElementById('approval-text');
+        this.pendingApprovalResolve = null;
+        
+        this.initElements();
+        this.bindEvents();
+        this.loadSavedConfig();
+    }
+
+    initElements() {
+        this.pairingScreen = document.getElementById('pairing-screen');
+        this.mainScreen = document.getElementById('main-screen');
+        this.serverUrlInput = document.getElementById('server-url');
+        this.pairingPinInput = document.getElementById('pairing-pin');
+        this.connectBtn = document.getElementById('connect-btn');
+        this.pairingError = document.getElementById('pairing-error');
+        this.disconnectBtn = document.getElementById('disconnect-btn');
+        this.statusIndicator = document.getElementById('status-indicator');
+        this.connectionStatus = document.getElementById('connection-status');
+        this.commandInput = document.getElementById('command-input');
+        this.sendBtn = document.getElementById('send-btn');
+        this.voiceBtn = document.getElementById('voice-btn');
+        this.approveBtn = document.getElementById('approve-btn');
+        this.denyBtn = document.getElementById('deny-btn');
+    }
+
+    bindEvents() {
+        this.connectBtn.addEventListener('click', () => this.connect());
+        this.disconnectBtn.addEventListener('click', () => this.disconnect());
+        this.sendBtn.addEventListener('click', () => this.sendCommand());
+        this.commandInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                this.sendCommand();
+            }
+        });
+        this.approveBtn.addEventListener('click', () => this.handleApproval(true));
+        this.denyBtn.addEventListener('click', () => this.handleApproval(false));
+        this.voiceBtn.addEventListener('click', () => this.startVoiceInput());
+        
+        this.serverUrlInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') this.pairingPinInput.focus();
+        });
+        this.pairingPinInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') this.connect();
+        });
+    }
+
+    loadSavedConfig() {
+        const savedUrl = localStorage.getItem('localpilot_server_url');
+        if (savedUrl) this.serverUrlInput.value = savedUrl;
+    }
+
+    async connect() {
+        const url = this.serverUrlInput.value.trim();
+        const pin = this.pairingPinInput.value.trim();
+        
+        if (!url || !pin) {
+            this.showError('Please enter both server URL and PIN');
+            return;
+        }
+
+        this.serverUrl = url;
+        this.setConnecting(true);
+
+        try {
+            const httpUrl = url.replace('wss://', 'https://').replace('ws://', 'http://');
+            const pairResp = await fetch(`${httpUrl}/api/pair`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ pin })
+            });
+
+            if (!pairResp.ok) {
+                const err = await pairResp.json();
+                throw new Error(err.detail || 'Pairing failed');
+            }
+
+            const { token } = await pairResp.json();
+            this.token = token;
+            localStorage.setItem('localpilot_server_url', url);
+            this.connectWebSocket();
+        } catch (err) {
+            this.showError(err.message);
+            this.setConnecting(false);
+        }
+    }
+
+    connectWebSocket() {
+        this.ws = new WebSocket(this.serverUrl);
+        this.ws.binaryType = 'arraybuffer';
+
+        this.ws.onopen = () => {
+            console.log('WebSocket connected');
+            this.reconnectAttempts = 0;
+            this.ws.send(JSON.stringify({ type: 'auth', token: this.token }));
+            this.startPing();
+        };
+
+        this.ws.onmessage = (event) => {
+            if (event.data instanceof ArrayBuffer) {
+                this.handleStreamFrame(event.data);
+            } else {
+                this.handleMessage(JSON.parse(event.data));
+            }
+        };
+
+        this.ws.onclose = () => {
+            console.log('WebSocket closed');
+            this.stopPing();
+            this.attemptReconnect();
+        };
+
+        this.ws.onerror = (err) => {
+            console.error('WebSocket error:', err);
+        };
+    }
+
+    handleMessage(msg) {
+        switch (msg.type) {
+            case 'auth_success':
+                this.onAuthSuccess();
+                break;
+            case 'command_result':
+                this.addMessage(msg.result, 'assistant');
+                break;
+            case 'command_error':
+                this.addMessage(`Error: ${msg.error}`, 'error');
+                break;
+            case 'approval_request':
+                this.showApproval(msg.tool, msg.args);
+                break;
+            case 'error':
+                this.addMessage(`Error: ${msg.message}`, 'error');
+                break;
+            case 'pong':
+                break;
+        }
+    }
+
+    handleStreamFrame(arrayBuffer) {
+        const blob = new Blob([arrayBuffer], { type: 'image/jpeg' });
+        const url = URL.createObjectURL(blob);
+        this.streamImg.src = url;
+        this.streamImg.style.display = 'block';
+        this.streamPlaceholder.style.display = 'none';
+        this.streamImg.onload = () => URL.revokeObjectURL(url);
+    }
+
+    onAuthSuccess() {
+        this.pairingScreen.classList.remove('active');
+        this.pairingScreen.classList.add('hidden');
+        this.mainScreen.classList.remove('hidden');
+        this.mainScreen.classList.add('active');
+        this.statusIndicator.classList.add('connected');
+        this.connectionStatus.textContent = 'Connected';
+        this.setConnecting(false);
+        this.addMessage('Connected to LocalPilot AI. Send a command to begin.', 'assistant');
+    }
+
+    showApproval(tool, args) {
+        let text = `Tool: <strong>${tool}</strong><br>`;
+        for (const [key, value] of Object.entries(args)) {
+            const displayValue = typeof value === 'string' && value.length > 100 
+                ? value.substring(0, 100) + '...' 
+                : JSON.stringify(value);
+            text += `${key}: ${displayValue}<br>`;
+        }
+        this.approvalText.innerHTML = text;
+        this.approvalModal.classList.remove('hidden');
+        
+        return new Promise((resolve) => {
+            this.pendingApprovalResolve = resolve;
+        });
+    }
+
+    handleApproval(approved) {
+        this.approvalModal.classList.add('hidden');
+        if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+            this.ws.send(JSON.stringify({ type: 'approval_response', approved }));
+        }
+        if (this.pendingApprovalResolve) {
+            this.pendingApprovalResolve(approved);
+            this.pendingApprovalResolve = null;
+        }
+    }
+
+    sendCommand() {
+        const command = this.commandInput.value.trim();
+        if (!command) return;
+        
+        this.commandInput.value = '';
+        this.addMessage(command, 'user');
+        
+        if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+            this.ws.send(JSON.stringify({ type: 'command', command }));
+        }
+    }
+
+    addMessage(text, type = 'assistant') {
+        const div = document.createElement('div');
+        div.className = `message ${type}`;
+        div.innerHTML = text;
+        this.chatMessages.appendChild(div);
+        this.chatMessages.scrollTop = this.chatMessages.scrollHeight;
+    }
+
+    showError(msg) {
+        this.pairingError.textContent = msg;
+        this.pairingError.classList.remove('hidden');
+    }
+
+    setConnecting(connecting) {
+        this.connectBtn.disabled = connecting;
+        this.connectBtn.textContent = connecting ? 'Connecting...' : 'Connect';
+    }
+
+    startPing() {
+        this.pingInterval = setInterval(() => {
+            if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+                this.ws.send(JSON.stringify({ type: 'ping' }));
+            }
+        }, 30000);
+    }
+
+    stopPing() {
+        if (this.pingInterval) {
+            clearInterval(this.pingInterval);
+            this.pingInterval = null;
+        }
+    }
+
+    attemptReconnect() {
+        if (this.reconnectAttempts >= this.maxReconnectAttempts) {
+            this.addMessage('Connection lost. Please reconnect.', 'error');
+            this.disconnect();
+            return;
+        }
+        
+        this.reconnectAttempts++;
+        this.connectionStatus.textContent = `Reconnecting... (${this.reconnectAttempts}/${this.maxReconnectAttempts})`;
+        this.statusIndicator.classList.remove('connected');
+        
+        setTimeout(() => this.connectWebSocket(), 2000 * this.reconnectAttempts);
+    }
+
+    disconnect() {
+        this.stopPing();
+        if (this.ws) {
+            this.ws.close();
+            this.ws = null;
+        }
+        this.token = null;
+        this.mainScreen.classList.remove('active');
+        this.mainScreen.classList.add('hidden');
+        this.pairingScreen.classList.remove('hidden');
+        this.pairingScreen.classList.add('active');
+        this.statusIndicator.classList.remove('connected');
+        this.connectionStatus.textContent = 'Connecting...';
+        this.streamImg.style.display = 'none';
+        this.streamPlaceholder.style.display = 'flex';
+        this.chatMessages.innerHTML = '';
+    }
+
+    startVoiceInput() {
+        if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+            this.addMessage('Voice input not supported in this browser', 'error');
+            return;
+        }
+
+        const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        const recognition = new Recognition();
+        recognition.lang = 'en-US';
+        recognition.interimResults = false;
+        recognition.maxAlternatives = 1;
+
+        this.voiceBtn.style.background = 'var(--accent)';
+        this.voiceBtn.style.color = '#000';
+
+        recognition.onresult = (event) => {
+            const transcript = event.results[0][0].transcript;
+            this.commandInput.value = transcript;
+            this.sendCommand();
+        };
+
+        recognition.onerror = (event) => {
+            console.error('Speech recognition error:', event.error);
+        };
+
+        recognition.onend = () => {
+            this.voiceBtn.style.background = '';
+            this.voiceBtn.style.color = '';
+        };
+
+        recognition.start();
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    window.client = new LocalPilotClient();
+});

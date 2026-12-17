@@ -1,0 +1,10 @@
+Collecting beautifulsoup4
+  Using cached beautifulsoup4-4.15.0-py3-none-any.whl.metadata (3.8 kB)
+Collecting soupsieve>=1.6.1 (from beautifulsoup4)
+  Downloading soupsieve-4.1.5-py3-none-any.whl.metadata (4.4 kB)
+Requirement already satisfied: typing-extensions>=4.0.0 in ./.venv/lib/python3.14/site-packages (from beautifulsoup4) (4.16.0)
+Using cached beautifulsoup4-4.15.0-py3-none-any.whl (109 kB)
+Downloading soupsieve-4.1.5-py3-none-any.whl (62 kB)
+Installing collected packages: soupsieve, beautifulsoup4
+
+Successfully installed beautifulsoup4-4.15.0 soupsieve-4.1.5
