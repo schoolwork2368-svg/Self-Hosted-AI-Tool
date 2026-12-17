@@ -363,6 +363,17 @@ body {
     padding: 0;
 }
 
+.qr-btn {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    color: var(--fg);
+    margin-top: 12px;
+}
+
+.qr-btn:active {
+    background: var(--border);
+}
+
 .qr-header {
     display: flex;
     justify-content: space-between;
