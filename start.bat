@@ -179,3 +179,4 @@ echo.
 :keepalive
 echo Keeping server running... Press Ctrl+C to stop.
 pause
+del "%SCRIPT_DIR%localpilot-qr.png" 2>nul

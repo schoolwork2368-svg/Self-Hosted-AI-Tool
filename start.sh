@@ -7,6 +7,16 @@ LOG_FILE="$SCRIPT_DIR/.localpilot-server.log"
 TUNNEL_LOG="$SCRIPT_DIR/.localpilot-tunnel.log"
 PORT=8443
 
+cleanup() {
+  rm -f "$SCRIPT_DIR/localpilot-qr.png"
+  if [ -n "${SERVER_PID:-}" ]; then
+    kill "$SERVER_PID" 2>/dev/null || true
+  fi
+  echo ""
+  echo "Server stopped. QR code removed."
+}
+trap cleanup EXIT INT TERM
+
 cd "$SERVER_DIR"
 
 # ---- Python / venv setup ----
