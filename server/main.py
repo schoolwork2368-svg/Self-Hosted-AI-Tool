@@ -60,6 +60,15 @@ async def approval_callback(approval_data: Dict) -> bool:
     finally:
         approval_result = None
 
+def get_local_ip() -> str:
+    import socket
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("8.8.8.8", 80))
+            return s.getsockname()[0]
+    except Exception:
+        return "127.0.0.1"
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global agent_loop
@@ -69,9 +78,15 @@ async def lifespan(app: FastAPI):
         config=config,
         approval_callback=approval_callback
     )
-    print(f"LocalPilot AI Server starting...")
+    port = config.get("server", {}).get("port", 8443)
+    local_ip = get_local_ip()
+    ssl_enabled = bool(os.environ.get("SSL_CERTFILE") and os.environ.get("SSL_KEYFILE"))
+    ws_scheme = "wss" if ssl_enabled else "ws"
+    print("LocalPilot AI Server starting...")
     print(f"Pairing PIN: {session_auth.pairing_pin}")
-    print(f"Server URL: wss://0.0.0.0:{config.get('server', {}).get('port', 8443)}")
+    print(f"Local URL:   {ws_scheme}://{local_ip}:{port}")
+    if not ssl_enabled:
+        print("Note: GitHub Pages (HTTPS) requires a wss:// tunnel (e.g. Tailscale Serve or Cloudflare Tunnel) or SSL_CERTFILE/SSL_KEYFILE.")
     yield
     if streaming_task:
         streaming_task.cancel()
@@ -186,5 +201,13 @@ async def root():
     return {"service": "LocalPilot AI", "version": "1.0", "status": "running"}
 
 if __name__ == "__main__":
-    port = config.get("server", {}).get("port", 8443) if config else 8443
-    uvicorn.run(app, host="0.0.0.0", port=port)
+    load_config()
+    host = config.get("server", {}).get("host", "0.0.0.0")
+    port = config.get("server", {}).get("port", 8443)
+    ssl_certfile = os.environ.get("SSL_CERTFILE")
+    ssl_keyfile = os.environ.get("SSL_KEYFILE")
+    uvicorn_kwargs = {"host": host, "port": port}
+    if ssl_certfile and ssl_keyfile:
+        uvicorn_kwargs["ssl_certfile"] = ssl_certfile
+        uvicorn_kwargs["ssl_keyfile"] = ssl_keyfile
+    uvicorn.run(app, **uvicorn_kwargs)

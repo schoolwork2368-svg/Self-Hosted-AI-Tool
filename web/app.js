@@ -2,7 +2,12 @@ class LocalPilotClient {
     constructor() {
         this.ws = null;
         this.serverUrl = '';
+        this.httpBaseUrl = '';
+        this.wsUrl = '';
         this.token = null;
+        this.isAuthenticated = false;
+        this.manualDisconnect = false;
+        this.reconnectTimer = null;
         this.reconnectAttempts = 0;
         this.maxReconnectAttempts = 5;
         this.pingInterval = null;
@@ -62,6 +67,30 @@ class LocalPilotClient {
         if (savedUrl) this.serverUrlInput.value = savedUrl;
     }
 
+    normalizeServerUrl(rawUrl) {
+        let normalized = rawUrl.trim();
+        if (!/^[a-zA-Z]+:\/\//.test(normalized)) {
+            const protocol = window.location.protocol === 'https:' ? 'wss://' : 'ws://';
+            normalized = `${protocol}${normalized}`;
+        }
+
+        const parsed = new URL(normalized);
+        let basePath = parsed.pathname.replace(/\/+$/, '');
+        if (basePath.endsWith('/ws')) {
+            basePath = basePath.slice(0, -3);
+        }
+
+        const isSecure = parsed.protocol === 'wss:' || parsed.protocol === 'https:';
+        const httpProtocol = isSecure ? 'https:' : 'http:';
+        const wsProtocol = isSecure ? 'wss:' : 'ws:';
+
+        return {
+            displayUrl: `${wsProtocol}//${parsed.host}${basePath}`,
+            httpBaseUrl: `${httpProtocol}//${parsed.host}${basePath}`,
+            wsUrl: `${wsProtocol}//${parsed.host}${basePath}/ws`
+        };
+    }
+
     async connect() {
         const url = this.serverUrlInput.value.trim();
         const pin = this.pairingPinInput.value.trim();
@@ -71,34 +100,52 @@ class LocalPilotClient {
             return;
         }
 
-        this.serverUrl = url;
+        let urls;
+        try {
+            urls = this.normalizeServerUrl(url);
+        } catch {
+            this.showError('Invalid server URL');
+            return;
+        }
+
+        this.pairingError.classList.add('hidden');
+        this.pairingError.textContent = '';
+        this.serverUrl = urls.displayUrl;
+        this.httpBaseUrl = urls.httpBaseUrl;
+        this.wsUrl = urls.wsUrl;
+        this.manualDisconnect = false;
+        this.isAuthenticated = false;
         this.setConnecting(true);
 
         try {
-            const httpUrl = url.replace('wss://', 'https://').replace('ws://', 'http://');
-            const pairResp = await fetch(`${httpUrl}/api/pair`, {
+            const pairResp = await fetch(`${this.httpBaseUrl}/api/pair`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ pin })
             });
 
             if (!pairResp.ok) {
-                const err = await pairResp.json();
+                const err = await pairResp.json().catch(() => ({}));
                 throw new Error(err.detail || 'Pairing failed');
             }
 
             const { token } = await pairResp.json();
             this.token = token;
-            localStorage.setItem('localpilot_server_url', url);
+            localStorage.setItem('localpilot_server_url', this.serverUrl);
             this.connectWebSocket();
         } catch (err) {
-            this.showError(err.message);
+            this.showError(err.message || 'Failed to connect to server');
             this.setConnecting(false);
         }
     }
 
     connectWebSocket() {
-        this.ws = new WebSocket(this.serverUrl);
+        if (this.reconnectTimer) {
+            clearTimeout(this.reconnectTimer);
+            this.reconnectTimer = null;
+        }
+
+        this.ws = new WebSocket(this.wsUrl);
         this.ws.binaryType = 'arraybuffer';
 
         this.ws.onopen = () => {
@@ -119,6 +166,15 @@ class LocalPilotClient {
         this.ws.onclose = () => {
             console.log('WebSocket closed');
             this.stopPing();
+            if (this.manualDisconnect || !this.token) {
+                return;
+            }
+            if (!this.isAuthenticated) {
+                this.showError('WebSocket connection failed. Check URL/TLS and try again.');
+                this.setConnecting(false);
+                this.token = null;
+                return;
+            }
             this.attemptReconnect();
         };
 
@@ -159,6 +215,7 @@ class LocalPilotClient {
     }
 
     onAuthSuccess() {
+        this.isAuthenticated = true;
         this.pairingScreen.classList.remove('active');
         this.pairingScreen.classList.add('hidden');
         this.mainScreen.classList.remove('hidden');
@@ -211,7 +268,7 @@ class LocalPilotClient {
     addMessage(text, type = 'assistant') {
         const div = document.createElement('div');
         div.className = `message ${type}`;
-        div.innerHTML = text;
+        div.textContent = text;
         this.chatMessages.appendChild(div);
         this.chatMessages.scrollTop = this.chatMessages.scrollHeight;
     }
@@ -252,16 +309,23 @@ class LocalPilotClient {
         this.connectionStatus.textContent = `Reconnecting... (${this.reconnectAttempts}/${this.maxReconnectAttempts})`;
         this.statusIndicator.classList.remove('connected');
         
-        setTimeout(() => this.connectWebSocket(), 2000 * this.reconnectAttempts);
+        this.reconnectTimer = setTimeout(() => this.connectWebSocket(), 2000 * this.reconnectAttempts);
     }
 
     disconnect() {
+        this.manualDisconnect = true;
+        this.isAuthenticated = false;
         this.stopPing();
+        if (this.reconnectTimer) {
+            clearTimeout(this.reconnectTimer);
+            this.reconnectTimer = null;
+        }
         if (this.ws) {
             this.ws.close();
             this.ws = null;
         }
         this.token = null;
+        this.setConnecting(false);
         this.mainScreen.classList.remove('active');
         this.mainScreen.classList.add('hidden');
         this.pairingScreen.classList.remove('hidden');
