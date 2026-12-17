@@ -38,7 +38,7 @@ echo   Copy the Pairing PIN and Local URL
 echo   printed below to connect your phone.
 echo ========================================
 echo.
-python main.py
+python -u main.py
 if errorlevel 1 (
     echo Server exited with an error.
     pause
