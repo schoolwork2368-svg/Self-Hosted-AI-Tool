@@ -8,8 +8,19 @@ __pycache__/
 venv/
 .env
 
-# Pip artifacts
-server/=*
+# Portable build artifacts
+server/.vendor/
+server/.venv-portable/
+server/build/
+dist/
+*.spec
+
+# Logs
+*.log
+.localpilot-*.log
+
+# Generated QR codes
+localpilot-qr.png
 
 # IDE
 .vscode/
@@ -20,5 +31,5 @@ server/=*
 .DS_Store
 Thumbs.db
 
-# Logs
-*.log
+# Pip artifacts
+server/=*
